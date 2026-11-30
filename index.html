@@ -136,7 +136,7 @@ body.edit .plus{display:grid}
 .fab button{height:54px;border-radius:18px;padding:0 20px;font-weight:600;font-size:15px;box-shadow:0 6px 20px rgba(75,106,43,.35);background:var(--acc);color:#fff;display:flex;align-items:center;gap:8px}
 .fab .sec{background:#fff;color:var(--txt);box-shadow:0 6px 20px rgba(0,0,0,.12)}
 #saveBtn{display:none}
-body.edit #saveBtn{display:flex}
+body.edit #saveBtn,#saveBtn.dirty{display:flex}
 #saveBtn .badge{display:none;width:8px;height:8px;border-radius:50%;background:#fbbf24}
 #saveBtn.dirty .badge{display:inline-block}
 
@@ -299,6 +299,10 @@ body.land .pdfbtn{height:30px}
   #printArea{display:block!important}
   #printImg{display:block;width:100%;height:auto;max-height:100vh;object-fit:contain}
 }
+.nmin{width:100%;height:52px;border:1.5px solid var(--line2);border-radius:14px;padding:0 14px;font-size:18px;font-weight:700;background:#fff;margin:6px 0 10px}
+.nmrow{display:flex;gap:8px;margin-bottom:8px}.nmrow .btn{flex:1;margin:0}
+.nmrow .btn:disabled{opacity:.45}
+body.edit td[data-np],body:not(.ro) td[data-np]{cursor:pointer}
 .pdfprev{display:block;width:100%;max-height:36vh;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px;margin:4px 0 12px}
 
 /* ---- Особистий код ---- */
@@ -507,6 +511,15 @@ body.twk .dv .bd{font-size:14px}
   <button class="btn" id="wNo">Зрозуміло</button>
 </div></div>
 
+<div class="ov" id="mName"><div class="sheet">
+  <div class="grab"></div>
+  <h3 id="nmTitle">№1</h3>
+  <div class="sub">Зберігається зашифрованим — бачать лише ті, хто має пароль.</div>
+  <input class="nmin" id="nmIn" placeholder="Прізвище" autocomplete="off" spellcheck="false" autocapitalize="words" enterkeyhint="next">
+  <div class="nmrow"><button class="btn ghost" id="nmPrev">‹ Попередній</button><button class="btn" id="nmNext">Далі ›</button></div>
+  <button class="btn ghost" id="nmDone">Готово</button>
+</div></div>
+
 <div class="ov" id="mPdf"><div class="sheet">
   <div class="grab"></div>
   <h3>PDF готовий</h3>
@@ -615,14 +628,14 @@ async function fetchBox(){
   const r=await fetch(`${FILE}?t=${Date.now()}`,{cache:'no-store'});
   if(r.status===404)return null; if(!r.ok)throw new Error('HTTP '+r.status); return r.json();
 }
-function useLocal(){const l=ls.get('local_data');if(l)data=normalize(JSON.parse(l))}
+function useLocal(){const l=ls.get('local_data');if(l){data=normalize(JSON.parse(l));if(ls.get('dirty')==='1'){dirty=true;updSave()}}}
 async function load(){
   let box;
   try{box=await fetchBox()}catch(e){useLocal();dataReady=true;render();if(location.protocol.startsWith('http'))toast('Немає зв\'язку — показую локальну копію');return}
   if(!box){useLocal();dataReady=true;render();return}
   password=password||ls.get('pw')||'';
   if(!password){openLock(box);return}
-  try{data=normalize(await decrypt(box,password));ls.set('pw',password);dataReady=true;render();maybeAskCode();setTimeout(scrollMe,300)}
+  try{data=normalize(await decrypt(box,password));ls.set('pw',password);preferLocal();dataReady=true;render();maybeAskCode();setTimeout(scrollMe,300)}
   catch(e){ls.del('pw');password='';openLock(box,'Невірний пароль')}
 }
 function normalize(d){
@@ -638,13 +651,13 @@ function normalize(d){
 function openLock(box,err=''){
   $('#lock').classList.add('open');$('#pwErr').textContent=err;setTimeout(()=>$('#pw').focus(),50);
   $('#pwBtn').onclick=async()=>{password=$('#pw').value;if(!password)return;
-    try{data=normalize(await decrypt(box,password));ls.set('pw',password);dataReady=true;$('#lock').classList.remove('open');render();maybeAskCode()}
+    try{data=normalize(await decrypt(box,password));ls.set('pw',password);preferLocal();dataReady=true;$('#lock').classList.remove('open');render();maybeAskCode()}
     catch(e){$('#pwErr').textContent='Невірний пароль'}};
   $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#pwBtn').click()};
 }
 async function save(){
   ls.set('local_data',JSON.stringify(data));
-  if(!token()){dirty=false;updSave();toast('Збережено на пристрої (нема токена GitHub)');$('#mShare').classList.add('open');return}
+  if(!token()){dirty=false;ls.del('dirty');updSave();toast('Збережено на пристрої (нема токена GitHub)');$('#mShare').classList.add('open');return}
   if(!password){toast('Задай пароль у налаштуваннях');openSettings();return}
   const b=$('#saveBtn');b.disabled=true;b.lastChild.textContent='Зберігаю…';
   try{
@@ -654,11 +667,13 @@ async function save(){
     const r=await fetch(api,{method:'PUT',headers:{Authorization:`Bearer ${token()}`,Accept:'application/vnd.github+json'},body:JSON.stringify(body)});
     if(r.status===409||r.status===422){sha=null;throw new Error('конфлікт версій, натисни ще раз')}
     if(!r.ok)throw new Error('GitHub '+r.status);
-    sha=(await r.json()).content.sha;dirty=false;updSave();toast('Збережено ✓ Інші побачать за 1–10 хв');$('#mShare').classList.add('open');
+    sha=(await r.json()).content.sha;dirty=false;ls.del('dirty');updSave();toast('Збережено ✓ Інші побачать за 1–10 хв');$('#mShare').classList.add('open');
   }catch(e){toast('Помилка: '+e.message)}
   b.disabled=false;b.lastChild.textContent='Зберегти';
 }
-const markDirty=()=>{dirty=true;ls.set('local_data',JSON.stringify(data));updSave()};
+const markDirty=()=>{dirty=true;ls.set('local_data',JSON.stringify(data));ls.set('dirty','1');updSave()};
+// незбережені зміни на цьому пристрої не губляться при перезавантаженні
+function preferLocal(){if(ls.get('dirty')!=='1')return false;const l=ls.get('local_data');if(!l)return false;try{data=normalize(JSON.parse(l));dirty=true;updSave();setTimeout(()=>toast('Є незбережені зміни — натисни «Зберегти»'),400);return true}catch(e){return false}}
 const updSave=()=>$('#saveBtn').classList.toggle('dirty',dirty);
 
 /* ===== Індекс записів ===== */
@@ -698,7 +713,7 @@ function applyPayload(obj){
     if(t&&D&&nm&&t.name===D.name){t.name=String(nm);if(D.short===D.name)t.short=t.name;tn++}}
   if(obj.people){if(data.people===36&&obj.people===34&&!data.entries.some(e=>e.p>34)&&!Object.keys(data.names).some(k=>+k>34))data.people=34;data.people=Math.max(data.people,obj.people)}
   if(obj.seedId&&!data.seeds.includes(obj.seedId))data.seeds.push(obj.seedId);
-  if(added||moved||named||tn){dirty=true;updSave();try{localStorage.setItem('local_data',JSON.stringify(data))}catch(e){}}
+  if(added||moved||named||tn)markDirty();
   return {added,moved,named,skipped};
 }
 function updSeedBar(){
@@ -744,7 +759,7 @@ function render(){
   const plist=people();
   if(!plist.length)h+=`<tr><td colspan="${days.length+2}" style="padding:14px;color:var(--muted)">Нікого не знайдено</td></tr>`;
   for(const p of plist){
-    h+=`<tr class="${String(p)===me?'me':''}"><td class="cn">${p}</td><td class="cf">${esc(data.names[p]||'')}</td>`;
+    h+=`<tr class="${String(p)===me?'me':''}"><td class="cn" data-np="${p}">${p}</td><td class="cf" data-np="${p}">${esc(data.names[p]||'')}</td>`;
     for(const d of days){
       const wd=pd(d).getDay(), es=idx[p+'|'+d]||[];
       const per=es.find(e=>isPer(tOf(e))); let inner='';
@@ -976,6 +991,7 @@ async function checkOwner(){ // власник = ключ з правом зап
 function applyRO(){document.body.classList.toggle('ro',!canEdit());document.body.classList.toggle('nostat',!isOwner());if(!isOwner()&&document.body.classList.contains('smode'))setView('t');if(!canEdit()){document.body.classList.remove('edit');if(document.body.classList.contains('smode'))setView('t')}}
 function ensureEdit(){if(!canEdit())return false;if(!document.body.classList.contains('edit')){document.body.classList.add('edit');$('#editBtn').textContent='✓ Готово';render()}return true}
 $('#grid').addEventListener('click',e=>{
+  const nc=e.target.closest('td[data-np]');if(nc){if(canEdit()&&ensureEdit())openName(+nc.dataset.np);return}
   const td=e.target.closest('td.c');if(!td)return;
   if(!document.body.classList.contains('edit')){if(ensureEdit())openEntry(+td.dataset.p,td.dataset.d);return}
   const p=+td.dataset.p,d=td.dataset.d;
@@ -1251,6 +1267,16 @@ async function makePdf(){
   const jpg=new Uint8Array(await new Response(jb).arrayBuffer());
   return {file:new File([jpegPdf(jpg,w,h)],fn,{type:'application/pdf'}),jpg:jb,prev};
 }
+/* ===== Прізвища прямо з таблиці: натиск на № або прізвище ===== */
+let nmP=1;
+function openName(p){nmP=p;$('#nmTitle').textContent=`№${p}`;$('#nmIn').value=data.names[p]||'';$('#nmPrev').disabled=p<=1;$('#mName').classList.add('open');setTimeout(()=>{$('#nmIn').focus();$('#nmIn').select()},150)}
+function saveName(){const v=$('#nmIn').value.trim();if((data.names[nmP]||'')===v)return;if(v)data.names[nmP]=v;else delete data.names[nmP];markDirty();render()}
+$('#nmIn').onchange=saveName;
+$('#nmIn').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#nmNext').click()}};
+$('#nmNext').onclick=()=>{saveName();if(nmP<data.people)openName(nmP+1);else{$('#mName').classList.remove('open');toast('Готово — натисни «Зберегти»')}};
+$('#nmPrev').onclick=()=>{saveName();if(nmP>1)openName(nmP-1)};
+$('#nmDone').onclick=()=>{saveName();$('#mName').classList.remove('open')};
+
 /* PDF: крок 1 — готуємо файл, крок 2 — «Надіслати» окремим натиском (iOS дозволяє share лише одразу після дотику) */
 let pdfFile=null,pdfBusy=false;
 const toDataUrl=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(b)});
