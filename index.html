@@ -38,12 +38,6 @@ button{cursor:pointer;border:0;background:none}
 .pill{height:38px;padding:0 12px;border-radius:12px;background:var(--bg);font-size:14px;font-weight:500}
 
 /* ---- Brush bar ---- */
-.brushbar{display:none;gap:6px;overflow-x:auto;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line);scrollbar-width:none}
-.brushbar::-webkit-scrollbar{display:none}
-body.edit:not(.pmode):not(.smode):not(.tday) .brushbar{display:flex}
-.brushbar .hint{font-size:12px;color:var(--muted);white-space:nowrap;align-self:center}
-.chipbtn{white-space:nowrap;height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--line2);background:#fff;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
-.chipbtn.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
 .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
 
 /* ---- Table ---- */
@@ -215,7 +209,7 @@ tfoot td.cn,tfoot td.cf{z-index:7;background:#f8f6f0}
 .dn-row i{width:12px;height:12px;border-radius:4px;flex:none;margin-top:3px}
 
 /* ---- Read-only ---- */
-body.nostat #vStats,body.nostat #sview,body.ro #editBtn,body.ro #saveBtn,body.ro .plus,body.ro .brushbar,body.ro .ro-hide{display:none!important}
+body.nostat #vStats,body.nostat #sview,body.ro #editBtn,body.ro #saveBtn,body.ro .plus,body.ro .ro-hide{display:none!important}
 body.ro td.c,body.ro .day,body.ro .dp{cursor:default}
 .pwabar{display:none;align-items:center;gap:10px;background:var(--acc);color:#fff;padding:10px 14px;border-radius:14px;margin-bottom:10px;font-size:14px;font-weight:600}
 .pwabar.show{display:flex}
@@ -235,7 +229,6 @@ body.land .seg button,body.land .mon button{height:26px}
 body.land .iconbtn,body.land .sel{height:30px}
 body.land main{padding:4px 6px 70px}
 body.land .zoomrow{display:none}
-body.land .brushbar{display:none!important}
 body.land .tbl{max-height:calc(100dvh - 56px)}
 body.land.lm table{table-layout:fixed}
 body.land.lm thead th,body.land.lm td.c{min-width:0}
@@ -400,7 +393,6 @@ body.twk .dv .bd{font-size:14px}
     <div class="seg"><button id="vTable" class="on">Таблиця</button><button id="vPerson">По особі</button><button id="vStats">Статистика</button></div>
   </div>
 </div>
-<div class="brushbar" id="brushbar"></div>
 
 <main>
   <div class="card seedbar" id="seedBar" style="display:none">
@@ -579,7 +571,7 @@ const CUSTOM = {id:'custom', short:'Свій', name:'Свій період', fg:
 /* ===== Стан ===== */
 let data = {v:1, people:33, names:{}, codes:{}, bdays:{}, types:DEFAULT_TYPES.map(t=>({...t})), entries:[]};
 let tmode=(()=>{try{return localStorage.getItem('tmode')}catch(e){return null}})()||(()=>{if(window.innerWidth>=600)return'month';const hosted=/github\.io$/.test(location.hostname);let tk=null;try{tk=localStorage.getItem('gh_token')}catch(e){}return hosted&&!tk?'month':'week'})(), curD=null;
-let sha=null, dirty=false, brush=null, password='', pending=null;
+let sha=null, dirty=false, password='', pending=null;
 const now=new Date(); let cur=new Date(now.getFullYear(), now.getMonth(), 1);
 curD=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -796,7 +788,6 @@ function renderMeSel(){}
 function renderLegend(){
   const all=[...data.types];
   $('#legend').innerHTML=all.map(t=>`<span class="tag" style="background:${t.bg};color:${t.fg}">${icon(t)}${t.short!==t.name?' '+esc(t.name):''}</span>`).join('')+`<span class="tag" style="background:${CUSTOM.bg};color:${CUSTOM.fg}">✎ Свій період</span>`;
-  $('#brushbar').innerHTML='<span class="hint">Пензлик:</span>'+data.types.filter(t=>t.g==='day').map(t=>`<button class="chipbtn ${brush===t.id?'on':''}" data-b="${t.id}" style="color:${t.fg}">${icon(t)}</button>`).join('')+'<span class="hint">· або тисни на клітинку</span>';
 }
 function renderMine(){
   const me=ls.get('me'),box=$('#mine');
@@ -1002,14 +993,8 @@ $('#grid').addEventListener('click',e=>{
   const td=e.target.closest('td.c');if(!td)return;
   if(!document.body.classList.contains('edit')){if(ensureEdit())openEntry(+td.dataset.p,td.dataset.d);return}
   const p=+td.dataset.p,d=td.dataset.d;
-  if(brush){
-    const i=data.entries.findIndex(x=>x.p===p&&x.t===brush&&x.from===d&&x.to===d);
-    if(i>=0)data.entries.splice(i,1);else{if(!overLimit(p,brush,d,d)&&!bdayIn(p,brush,d,d)){data.entries.push({id:uid(),p,t:brush,from:d,to:d})}else{confirmLimit(p,brush,d,d).then(ok=>{if(ok){data.entries.push({id:uid(),p,t:brush,from:d,to:d});markDirty();render()}});return}}
-    markDirty();render();return;
-  }
   openEntry(p,d);
 });
-$('#brushbar').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;brush=brush===b.dataset.b?null:b.dataset.b;renderLegend()};
 
 /* ===== Особисті коди ===== */
 async function hashCode(c){const b=await crypto.subtle.digest('SHA-256',enc.encode('grafik:'+String(c).trim()));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
@@ -1109,7 +1094,7 @@ $('#todayBtn').onclick=()=>{const t=new Date();cur=new Date(t.getFullYear(),t.ge
   const el=document.body.classList.contains('pmode')?$('.day.today'):$('th.today');el&&el.scrollIntoView({inline:'center',block:'center',behavior:'smooth'})};
 function setView(v){if(v==='s'&&!isOwner())v='t';document.body.classList.toggle('pmode',v==='p');document.body.classList.toggle('smode',v==='s');$('#vPerson').classList.toggle('on',v==='p');$('#vTable').classList.toggle('on',v==='t');$('#vStats').classList.toggle('on',v==='s');ls.set('view',v);render()}
 $('#vTable').onclick=()=>setView('t');$('#vPerson').onclick=()=>setView('p');$('#vStats').onclick=()=>setView('s');
-$('#editBtn').onclick=()=>{const on=document.body.classList.toggle('edit');$('#editBtn').textContent=on?'✓ Готово':'✎ Редагувати';brush=null;render()};
+$('#editBtn').onclick=()=>{const on=document.body.classList.toggle('edit');$('#editBtn').textContent=on?'✓ Готово':'✎ Редагувати';render()};
 $('#saveBtn').onclick=save;
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 
