@@ -561,7 +561,7 @@ const DEFAULT_TYPES = [
   {id:'chi',     short:'ЧЇ', name:'Черговий їдальні',    fg:'#8f6400', bg:'#f8ecc3', g:'day'},
   {id:'chk',     short:'ЧК', name:'Чистка картоплі',     fg:'#7f4a17', bg:'#f2e2cc', g:'day'},
   {id:'chb',     short:'ЧБ', name:'Черговий бункеру',    fg:'#3b4a58', bg:'#dfe5ea', g:'day'},
-  {id:'z',       short:'З',  name:'З (уточнити)',        fg:'#a3245f', bg:'#f8dfea', g:'day'},
+  {id:'z',       short:'З',  name:'Заняття',             fg:'#a3245f', bg:'#f8dfea', g:'day'},
   // назви постів і відряджень — лише в зашифрованих даних; тут нейтральні заглушки
   {id:'w1', short:'Пост 1', name:'Пост 1', fg:'#1f3f86', bg:'#cddcf4', g:'week', days:8},
   {id:'w2', short:'Пост 2', name:'Пост 2', fg:'#3d3394', bg:'#d9d5f3', g:'week', days:8},
@@ -635,7 +635,7 @@ async function load(){
   if(!box){useLocal();dataReady=true;render();return}
   password=password||ls.get('pw')||'';
   if(!password){openLock(box);return}
-  try{data=normalize(await decrypt(box,password));ls.set('pw',password);preferLocal();dataReady=true;render();maybeAskCode();setTimeout(scrollMe,300)}
+  try{data=normalize(await decrypt(box,password));ls.set('pw',password);preferLocal(data.savedAt||0);dataReady=true;render();maybeAskCode();setTimeout(scrollMe,300)}
   catch(e){ls.del('pw');password='';openLock(box,'Невірний пароль')}
 }
 function normalize(d){
@@ -645,13 +645,14 @@ function normalize(d){
   for(const [g,nw] of [['week',['w1','w2','w3']],['trip',['r1','r2','r3']]]){
     (d.types||[]).filter(t=>t.g===g&&!ids.has(t.id)).forEach((t,i)=>{const n=nw[i];if(!n||old.has(n))return;
       old.set(n,{name:t.name});for(const e of d.entries)if(e.t===t.id)e.t=n})}
-  d.types=DEFAULT_TYPES.map(t=>{const name=(old.get(t.id)||{}).name||t.name;return{...t,name,short:t.short===t.name?name:t.short}});
+  const RETIRED={z:'З (уточнити)'}; // старі тимчасові назви → нові
+  d.types=DEFAULT_TYPES.map(t=>{let name=(old.get(t.id)||{}).name||t.name;if(RETIRED[t.id]===name)name=t.name;return{...t,name,short:t.short===t.name?name:t.short}});
   return d;
 }
 function openLock(box,err=''){
   $('#lock').classList.add('open');$('#pwErr').textContent=err;setTimeout(()=>$('#pw').focus(),50);
   $('#pwBtn').onclick=async()=>{password=$('#pw').value;if(!password)return;
-    try{data=normalize(await decrypt(box,password));ls.set('pw',password);preferLocal();dataReady=true;$('#lock').classList.remove('open');render();maybeAskCode()}
+    try{data=normalize(await decrypt(box,password));ls.set('pw',password);preferLocal(data.savedAt||0);dataReady=true;$('#lock').classList.remove('open');render();maybeAskCode()}
     catch(e){$('#pwErr').textContent='Невірний пароль'}};
   $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#pwBtn').click()};
 }
@@ -661,19 +662,25 @@ async function save(){
   if(!password){toast('Задай пароль у налаштуваннях');openSettings();return}
   const b=$('#saveBtn');b.disabled=true;b.lastChild.textContent='Зберігаю…';
   try{
-    const box=await encrypt(data,password);
+    const at=Date.now(),box=await encrypt({...data,savedAt:at},password);
     if(!sha){const r=await fetch(`${api}?ref=${BRANCH}`,{headers:{Authorization:`Bearer ${token()}`}});if(r.ok)sha=(await r.json()).sha}
     const body={message:'Оновлення графіка',branch:BRANCH,content:btoa(JSON.stringify(box))};if(sha)body.sha=sha;
     const r=await fetch(api,{method:'PUT',headers:{Authorization:`Bearer ${token()}`,Accept:'application/vnd.github+json'},body:JSON.stringify(body)});
     if(r.status===409||r.status===422){sha=null;throw new Error('конфлікт версій, натисни ще раз')}
     if(!r.ok)throw new Error('GitHub '+r.status);
-    sha=(await r.json()).content.sha;dirty=false;ls.del('dirty');updSave();toast('Збережено ✓ Інші побачать за 1–10 хв');$('#mShare').classList.add('open');
+    sha=(await r.json()).content.sha;data.savedAt=at;dirty=false;ls.del('dirty');ls.set('local_data',JSON.stringify(data));updSave();toast('Збережено ✓ Інші побачать за 1–10 хв');$('#mShare').classList.add('open');
   }catch(e){toast('Помилка: '+e.message)}
   b.disabled=false;b.lastChild.textContent='Зберегти';
 }
 const markDirty=()=>{dirty=true;ls.set('local_data',JSON.stringify(data));ls.set('dirty','1');updSave()};
 // незбережені зміни на цьому пристрої не губляться при перезавантаженні
-function preferLocal(){if(ls.get('dirty')!=='1')return false;const l=ls.get('local_data');if(!l)return false;try{data=normalize(JSON.parse(l));dirty=true;updSave();setTimeout(()=>toast('Є незбережені зміни — натисни «Зберегти»'),400);return true}catch(e){return false}}
+// але якщо на іншому пристрої вже збережено новішу версію — показуємо її (локальна копія — в local_backup)
+function preferLocal(remoteAt){
+  if(ls.get('dirty')!=='1')return false;const l=ls.get('local_data');if(!l)return false;
+  let L;try{L=JSON.parse(l)}catch(e){return false}
+  if(!remoteAt||(L.savedAt||0)===remoteAt){data=normalize(L);dirty=true;updSave();setTimeout(()=>toast('Є незбережені зміни — натисни «Зберегти»'),400);return true}
+  ls.set('local_backup',l);ls.del('dirty');setTimeout(()=>toast('Показую новішу версію, збережену на іншому пристрої'),400);return false;
+}
 const updSave=()=>$('#saveBtn').classList.toggle('dirty',dirty);
 
 /* ===== Індекс записів ===== */
