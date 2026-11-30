@@ -87,9 +87,6 @@ tr.me .cn,tr.me .cf{background:var(--hl)}
 .sq{display:inline-block;width:18px;height:18px;border-radius:4px;background:#1d2118}
 
 /* ---- Person view ---- */
-#pview{display:none}
-body.pmode #pview{display:block}
-body.pmode .tblwrap{display:none}
 .pnav{display:flex;gap:8px;align-items:center;padding:12px;position:sticky;top:138px;z-index:20;background:var(--bg)}
 .pnav button{width:44px;height:44px;border-radius:12px;background:#fff;box-shadow:var(--sh);font-size:20px}
 .pnav select{flex:1;height:44px;border-radius:12px;border:0;background:#fff;box-shadow:var(--sh);padding:0 12px;font-size:16px;font-weight:600}
@@ -209,7 +206,7 @@ tfoot td.cn,tfoot td.cf{z-index:7;background:#f8f6f0}
 .dn-row i{width:12px;height:12px;border-radius:4px;flex:none;margin-top:3px}
 
 /* ---- Read-only ---- */
-body.nostat #vStats,body.nostat #sview,body.ro #editBtn,body.ro #saveBtn,body.ro .plus,body.ro .ro-hide{display:none!important}
+body.nostat #sStats,body.nostat #sview,body.ro #editBtn,body.ro #saveBtn,body.ro .plus,body.ro .ro-hide{display:none!important}
 body.ro td.c,body.ro .day,body.ro .dp{cursor:default}
 .pwabar{display:none;align-items:center;gap:10px;background:var(--acc);color:#fff;padding:10px 14px;border-radius:14px;margin-bottom:10px;font-size:14px;font-weight:600}
 .pwabar.show{display:flex}
@@ -293,6 +290,8 @@ body.land .pdfbtn{height:30px}
   #printImg{display:block;width:100%;height:auto;max-height:100vh;object-fit:contain}
 }
 .nmin{width:100%;height:52px;border:1.5px solid var(--line2);border-radius:14px;padding:0 14px;font-size:18px;font-weight:700;background:#fff;margin:6px 0 10px}
+.nmbd{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;font-weight:600;margin:0 2px 12px}
+.nmbd input{height:42px;border:1.5px solid var(--line2);border-radius:12px;padding:0 10px;background:#fff;font-size:15px}
 .nmrow{display:flex;gap:8px;margin-bottom:8px}.nmrow .btn{flex:1;margin:0}
 .nmrow .btn:disabled{opacity:.45}
 body.edit td[data-np],body:not(.ro) td[data-np]{cursor:pointer}
@@ -389,9 +388,6 @@ body.twk .dv .bd{font-size:14px}
   <div class="bar2">
     <div class="mon" style="flex:1;justify-content:space-between"><button id="prev">‹</button><span id="month"></span><button id="next">›</button></div>
   </div>
-  <div class="bar2">
-    <div class="seg"><button id="vTable" class="on">Таблиця</button><button id="vPerson">По особі</button><button id="vStats">Статистика</button></div>
-  </div>
 </div>
 
 <main>
@@ -406,13 +402,8 @@ body.twk .dv .bd{font-size:14px}
   <div class="rotate"><span class="rot">📱</span><div>Поверни телефон горизонтально — побачиш увесь місяць</div></div>
   <div class="tblwrap card" style="position:relative"><div class="tbl"><table id="grid"></table></div></div>
   <div id="dview"></div>
-  <div id="pview">
-    <div class="pnav"><button id="pPrev">‹</button><select id="pSel"></select><button id="pNext">›</button></div>
-    <input class="pname" id="pName" placeholder="Прізвище">
-    <label class="pbday">🎂 День народження <input type="date" id="pBday"></label>
-    <div class="days" id="pDays"></div>
-  </div>
   <div id="sview">
+    <button class="btn ghost" id="stBack" style="margin:0 0 10px">‹ До графіка</button>
     <div class="card sc"><h4><span id="stTitle" style="flex:1;color:var(--txt);text-transform:none;font-size:16px"></span><span class="seg sm"><button id="stMonth" class="on">Місяць</button><button id="stYear">Рік</button></span></h4><div class="kpis" id="stKpi"></div></div>
     <div class="card sc"><h4 style="justify-content:space-between">Рівномірність по людях<select class="sel" id="dnType" style="height:30px;font-size:12px"></select></h4>
       <div class="dn"><svg id="dnSvg" viewBox="0 0 220 220" width="220" height="220"></svg></div>
@@ -452,6 +443,7 @@ body.twk .dv .bd{font-size:14px}
 <div class="ov" id="mSet"><div class="sheet">
   <div class="grab"></div>
   <h3>Налаштування</h3>
+  <button class="btn ghost" id="sStats" style="margin:0 0 6px">📊 Статистика</button>
   <div id="sMe"></div>
   <div class="ro-hide">
   <div class="sec-t">Особисті коди</div>
@@ -474,6 +466,9 @@ body.twk .dv .bd{font-size:14px}
   <div class="srow"><label>Кількість</label><input type="number" id="sCount" min="1" max="200"></div>
   <div class="sec-t">Назви позначок</div>
   <div id="sTypes"></div>
+  <div id="sRestoreBox" style="display:none"><div class="sec-t">Копія з цього пристрою</div>
+  <div class="note">Незбережені зміни, які були на цьому пристрої до того, як завантажилась новіша версія з GitHub.</div>
+  <button class="btn ghost" id="sRestore">↩ Відновити копію</button></div>
   </div>
   <button class="btn" id="sOk" style="margin-top:12px">Готово</button>
 </div></div>
@@ -508,6 +503,7 @@ body.twk .dv .bd{font-size:14px}
   <h3 id="nmTitle">№1</h3>
   <div class="sub">Зберігається зашифрованим — бачать лише ті, хто має пароль.</div>
   <input class="nmin" id="nmIn" placeholder="Прізвище" autocomplete="off" spellcheck="false" autocapitalize="words" enterkeyhint="next">
+  <label class="nmbd">🎂 День народження<input type="date" id="nmBd"></label>
   <div class="nmrow"><button class="btn ghost" id="nmPrev">‹ Попередній</button><button class="btn" id="nmNext">Далі ›</button></div>
   <button class="btn ghost" id="nmDone">Готово</button>
 </div></div>
@@ -627,7 +623,7 @@ async function load(){
   if(!box){useLocal();dataReady=true;render();return}
   password=password||ls.get('pw')||'';
   if(!password){openLock(box);return}
-  try{data=normalize(await decrypt(box,password));ls.set('pw',password);preferLocal(data.savedAt||0);dataReady=true;render();maybeAskCode();setTimeout(scrollMe,300)}
+  try{data=normalize(await decrypt(box,password));ls.set('pw',password);preferLocal(box.iv);dataReady=true;render();maybeAskCode();setTimeout(scrollMe,300)}
   catch(e){ls.del('pw');password='';openLock(box,'Невірний пароль')}
 }
 function normalize(d){
@@ -644,7 +640,7 @@ function normalize(d){
 function openLock(box,err=''){
   $('#lock').classList.add('open');$('#pwErr').textContent=err;setTimeout(()=>$('#pw').focus(),50);
   $('#pwBtn').onclick=async()=>{password=$('#pw').value;if(!password)return;
-    try{data=normalize(await decrypt(box,password));ls.set('pw',password);preferLocal(data.savedAt||0);dataReady=true;$('#lock').classList.remove('open');render();maybeAskCode()}
+    try{data=normalize(await decrypt(box,password));ls.set('pw',password);preferLocal(box.iv);dataReady=true;$('#lock').classList.remove('open');render();maybeAskCode()}
     catch(e){$('#pwErr').textContent='Невірний пароль'}};
   $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#pwBtn').click()};
 }
@@ -654,24 +650,26 @@ async function save(){
   if(!password){toast('Задай пароль у налаштуваннях');openSettings();return}
   const b=$('#saveBtn');b.disabled=true;b.lastChild.textContent='Зберігаю…';
   try{
-    const at=Date.now(),box=await encrypt({...data,savedAt:at},password);
+    delete data.savedAt;const box=await encrypt(data,password);
     if(!sha){const r=await fetch(`${api}?ref=${BRANCH}`,{headers:{Authorization:`Bearer ${token()}`}});if(r.ok)sha=(await r.json()).sha}
     const body={message:'Оновлення графіка',branch:BRANCH,content:btoa(JSON.stringify(box))};if(sha)body.sha=sha;
     const r=await fetch(api,{method:'PUT',headers:{Authorization:`Bearer ${token()}`,Accept:'application/vnd.github+json'},body:JSON.stringify(body)});
     if(r.status===409||r.status===422){sha=null;throw new Error('конфлікт версій, натисни ще раз')}
     if(!r.ok)throw new Error('GitHub '+r.status);
-    sha=(await r.json()).content.sha;data.savedAt=at;dirty=false;ls.del('dirty');ls.set('local_data',JSON.stringify(data));updSave();toast('Збережено ✓ Інші побачать за 1–10 хв');$('#mShare').classList.add('open');
+    sha=(await r.json()).content.sha;dirty=false;ls.del('dirty');ls.set('base',box.iv);ls.set('local_data',JSON.stringify(data));updSave();toast('Збережено ✓ Інші побачать за 1–10 хв');$('#mShare').classList.add('open');
   }catch(e){toast('Помилка: '+e.message)}
   b.disabled=false;b.lastChild.textContent='Зберегти';
 }
 const markDirty=()=>{dirty=true;ls.set('local_data',JSON.stringify(data));ls.set('dirty','1');updSave()};
-// незбережені зміни на цьому пристрої не губляться при перезавантаженні
-// але якщо на іншому пристрої вже збережено новішу версію — показуємо її (локальна копія — в local_backup)
-function preferLocal(remoteAt){
-  if(ls.get('dirty')!=='1')return false;const l=ls.get('local_data');if(!l)return false;
-  let L;try{L=JSON.parse(l)}catch(e){return false}
-  if(!remoteAt||(L.savedAt||0)===remoteAt){data=normalize(L);dirty=true;updSave();setTimeout(()=>toast('Є незбережені зміни — натисни «Зберегти»'),400);return true}
-  ls.set('local_backup',l);ls.del('dirty');setTimeout(()=>toast('Показую новішу версію, збережену на іншому пристрої'),400);return false;
+// Незбережені зміни на цьому пристрої не губляться при перезавантаженні — але лише якщо вони зроблені
+// поверх тієї ж версії, що зараз на GitHub (версія = iv зашифрованого файлу). Інакше показуємо версію з GitHub,
+// а локальну копію кладемо в local_backup (її можна відновити в ⚙).
+function preferLocal(ver){
+  if(ls.get('dirty')!=='1'){ls.set('base',ver);return false}
+  const l=ls.get('local_data');let L=null;try{L=JSON.parse(l)}catch(e){}
+  if(L&&ls.get('base')===ver){data=normalize(L);dirty=true;updSave();setTimeout(()=>toast('Є незбережені зміни — натисни «Зберегти»'),400);return true}
+  if(l)ls.set('local_backup',l);ls.del('dirty');ls.set('base',ver);
+  setTimeout(()=>toast('Показую збережену версію. Копію з цього пристрою можна відновити в ⚙'),400);return false;
 }
 const updSave=()=>$('#saveBtn').classList.toggle('dirty',dirty);
 
@@ -782,7 +780,7 @@ function render(){
   h+='</tr></tfoot>';
   $('#grid').innerHTML=h;
   fitTable();
-  renderPerson(idx,mDays,today);if(tm==='day')renderDay(idx,today);renderStats();renderLegend();updSeedBar();renderMine();renderMeSel();updMeBadge();
+  if(tm==='day')renderDay(idx,today);renderStats();renderLegend();updSeedBar();renderMine();renderMeSel();updMeBadge();
 }
 function renderMeSel(){}
 function renderLegend(){
@@ -800,35 +798,10 @@ function renderMine(){
 
 /* ===== По особі ===== */
 let curP=+(ls.get('me')||1)||1;
-function renderPerson(idx,days,today){
-  curP=Math.min(Math.max(1,curP),data.people);
-  $('#pSel').innerHTML=people(false).map(p=>`<option value="${p}" ${p===curP?'selected':''}>${data.names[p]&&sortMode==='name'?esc(data.names[p])+' · №'+p:'№'+p+(data.names[p]?' · '+esc(data.names[p]):'')}</option>`).join('');
-  if(document.activeElement!==$('#pName'))$('#pName').value=data.names[curP]||'';
-  if(document.activeElement!==$('#pBday'))$('#pBday').value=data.bdays[curP]?'2000-'+data.bdays[curP]:'';
-  // дні з однаковим періодом (пост, відпустка…) — одним рядком, без повторів
-  const key=d=>(idx[curP+'|'+d]||[]).map(e=>e.id).sort().join(',')+(isBday(curP,d)?'|bd':'');
-  const hasPer=d=>(idx[curP+'|'+d]||[]).some(e=>isPer(tOf(e)));
-  const rows=[];for(let i=0;i<days.length;){let j=i;if(hasPer(days[i]))while(j+1<days.length&&key(days[j+1])===key(days[i]))j++;rows.push([days[i],days[j]]);i=j+1}
-  $('#pDays').innerHTML=rows.map(([d,d2])=>{
-    const wd=pd(d).getDay(),wd2=pd(d2).getDay(),es=idx[curP+'|'+d]||[],sp=d!==d2;
-    const chips=es.map(e=>{const t=tOf(e);const rng=isPer(t)?` <small style="opacity:.7;font-weight:500">${fmt(e.from)}–${fmt(e.to)}</small>`:'';return`<span class="tag ${e.u?'utag':''}" style="background:${t.bg};color:${t.fg}">${e.u?'⚠ ':''}${t.id==='kitchen'?'■ ':''}${esc(t.id==='dash'?'— прочерк':t.name)}${rng}</span>`}).join('');
-    const bd=isBday(curP,d)?'<span class="tag" style="background:#fde2ec;color:#a3245f">🎂 День народження</span>':'';
-    const wk=sp?(wd%6===0&&wd2%6===0&&pd(d2)-pd(d)<2*864e5):wd%6===0, now=d<=today&&today<=d2;
-    const dd=sp?`<b>${+d.slice(8)}–${+d2.slice(8)}</b><small>${WD[wd]}–${WD[wd2]}</small>`:`<b>${+d.slice(8)}</b><small>${WD[wd]}</small>`;
-    return`<div class="day ${sp?'span':''} ${wk?'wk':''} ${now?'today':''} ${d2<today?'past':''} ${bd?'bday':''}" data-d="${d}"><div class="dd">${dd}</div><div class="chips">${bd}${chips||(bd?'':'<span class="empty">—</span>')}</div><span class="plus">＋</span></div>`;
-  }).join('');
-}
-$('#pDays').onclick=e=>{const r=e.target.closest('.day');if(!r)return;if(ensureEdit())openEntry(curP,r.dataset.d)};
-$('#pSel').onchange=e=>{curP=+e.target.value;render()};
-function stepP(dir){const l=people(false),i=l.indexOf(curP);const n=l[Math.min(l.length-1,Math.max(0,i+dir))];if(n){curP=n;render()}}
 function updSortBtn(){$('#fSort').textContent=sortMode==='name'?'А–Я':'1–33';$('#fSort').title=sortMode==='name'?'Зараз за прізвищем (натисни — за номером)':'Зараз за номером (натисни — за прізвищем)'}
 $('#fSort').onclick=()=>{if(sortMode==='num'&&!hasNames()){toast('Спершу впиши прізвища');return}sortMode=sortMode==='name'?'num':'name';ls.set('sort',sortMode);updSortBtn();render()};
 $('#fQ').oninput=e=>{filterQ=e.target.value;render()};
 updSortBtn();
-$('#pPrev').onclick=()=>stepP(-1);
-$('#pNext').onclick=()=>stepP(1);
-$('#pBday').onchange=e=>{const v=e.target.value;if(v)data.bdays[curP]=v.slice(5);else delete data.bdays[curP];markDirty();render()};
-$('#pName').onchange=e=>{const v=e.target.value.trim();if(v)data.names[curP]=v;else delete data.names[curP];markDirty();render()};
 
 /* ===== Шторка запису ===== */
 function markSel(p,d){$$('.selc').forEach(x=>x.classList.remove('selc'));const c=document.querySelector(`td.c[data-p="${p}"][data-d="${d}"]`);c&&c.classList.add('selc');const r=document.querySelector(`.day[data-d="${d}"]`);r&&p===curP&&r.classList.add('selc')}
@@ -909,7 +882,6 @@ function setZoom(z,show=true){
   m.addEventListener('touchstart',e=>{if(document.querySelector('.ov.open'))return;if(e.touches.length>1){x0=null;return}x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
   m.addEventListener('touchend',e=>{if(x0===null)return;if(pinching||e.touches.length){x0=null;return}const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;
     if(Math.abs(dx)<70||Math.abs(dy)>50)return;const dir=dx<0?1:-1,b=document.body;
-    if(b.classList.contains('pmode')){stepP(dir);return}
     if(b.classList.contains('smode'))return;
     if(tmode==='month'&&e.target.closest('.tbl'))return; // місяць гортається пальцем вбік
     nav(dir);
@@ -1049,10 +1021,14 @@ $('#impFile').onchange=async e=>{
 };
 
 /* ===== Налаштування ===== */
+$('#sRestore').onclick=()=>{const b=$('#sRestore');
+  if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Натисни ще раз — замінить те, що зараз на екрані';return}
+  try{data=normalize(JSON.parse(ls.get('local_backup')));ls.del('local_backup');markDirty();render();$('#sRestoreBox').style.display='none';toast('Копію відновлено. Перевір і натисни «Зберегти»')}catch(e){toast('Не вдалося відновити')}};
 function openSettings(){
   $('#sCount').value=data.people;$('#sPw').value=password;$('#sTok').value=token();
   $('#sTypes').innerHTML=data.types.map(t=>`<div class="srow"><label style="color:${t.fg}">${icon(t)}</label><input data-type="${t.id}" value="${esc(t.name)}"></div>`).join('');
   renderCodes();renderSMe();updImpInfo();
+  $('#sRestoreBox').style.display=ls.get('local_backup')?'':'none';$('#sRestore').textContent='↩ Відновити копію';$('#sRestore').dataset.arm='';
   $('#mSet').classList.add('open');
 }
 $('#menuBtn').onclick=openSettings;
@@ -1092,8 +1068,9 @@ function renderDay(idx,today){
 $('#dview').onclick=e=>{const a=e.target.closest('[data-add]');if(a){openAssign(a.dataset.add,curD);return}const x=e.target.closest('[data-p]');if(!x)return;if(ensureEdit())openEntry(+x.dataset.p,curD)};
 $('#todayBtn').onclick=()=>{const t=new Date();cur=new Date(t.getFullYear(),t.getMonth(),1);curD=ds(t);render();
   const el=document.body.classList.contains('pmode')?$('.day.today'):$('th.today');el&&el.scrollIntoView({inline:'center',block:'center',behavior:'smooth'})};
-function setView(v){if(v==='s'&&!isOwner())v='t';document.body.classList.toggle('pmode',v==='p');document.body.classList.toggle('smode',v==='s');$('#vPerson').classList.toggle('on',v==='p');$('#vTable').classList.toggle('on',v==='t');$('#vStats').classList.toggle('on',v==='s');ls.set('view',v);render()}
-$('#vTable').onclick=()=>setView('t');$('#vPerson').onclick=()=>setView('p');$('#vStats').onclick=()=>setView('s');
+function setView(v){if(v==='s'&&!isOwner())v='t';document.body.classList.remove('pmode');document.body.classList.toggle('smode',v==='s');render();if(v==='s')window.scrollTo(0,0)}
+$('#sStats').onclick=()=>{$('#mSet').classList.remove('open');setView('s')};
+$('#stBack').onclick=()=>setView('t');
 $('#editBtn').onclick=()=>{const on=document.body.classList.toggle('edit');$('#editBtn').textContent=on?'✓ Готово':'✎ Редагувати';render()};
 $('#saveBtn').onclick=save;
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
@@ -1261,9 +1238,12 @@ async function makePdf(){
 }
 /* ===== Прізвища прямо з таблиці: натиск на № або прізвище ===== */
 let nmP=1;
-function openName(p){nmP=p;$('#nmTitle').textContent=`№${p}`;$('#nmIn').value=data.names[p]||'';$('#nmPrev').disabled=p<=1;$('#mName').classList.add('open');setTimeout(()=>{$('#nmIn').focus();$('#nmIn').select()},150)}
-function saveName(){const v=$('#nmIn').value.trim();if((data.names[nmP]||'')===v)return;if(v)data.names[nmP]=v;else delete data.names[nmP];markDirty();render()}
-$('#nmIn').onchange=saveName;
+function openName(p){nmP=p;$('#nmTitle').textContent=`№${p}`;$('#nmIn').value=data.names[p]||'';$('#nmBd').value=data.bdays[p]?'2000-'+data.bdays[p]:'';$('#nmPrev').disabled=p<=1;$('#mName').classList.add('open');setTimeout(()=>{$('#nmIn').focus();$('#nmIn').select()},150)}
+function saveName(){let ch=false;const v=$('#nmIn').value.trim(),bv=$('#nmBd').value,b=bv?bv.slice(5):'';
+  if((data.names[nmP]||'')!==v){if(v)data.names[nmP]=v;else delete data.names[nmP];ch=true}
+  if((data.bdays[nmP]||'')!==b){if(b)data.bdays[nmP]=b;else delete data.bdays[nmP];ch=true}
+  if(ch){markDirty();render()}}
+$('#nmIn').onchange=saveName;$('#nmBd').onchange=saveName;
 $('#nmIn').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#nmNext').click()}};
 $('#nmNext').onclick=()=>{saveName();if(nmP<data.people)openName(nmP+1);else{$('#mName').classList.remove('open');toast('Готово — натисни «Зберегти»')}};
 $('#nmPrev').onclick=()=>{saveName();if(nmP>1)openName(nmP-1)};
@@ -1305,7 +1285,7 @@ const LQ=matchMedia('(orientation: landscape) and (max-height: 520px)');
 const onOri=()=>{document.body.classList.toggle('land',LQ.matches);if(LQ.matches&&document.body.classList.contains('pmode')===false&&document.body.classList.contains('smode')===false){}render()};
 LQ.addEventListener?LQ.addEventListener('change',onOri):LQ.addListener(onOri);document.body.classList.toggle('land',LQ.matches);
 applyRO();checkOwner();
-setView(ls.get('view')||(window.innerWidth<600?'p':'t'));
+setView('t');
 /* ===== PWA ===== */
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 let instEv=null;
