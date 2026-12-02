@@ -130,6 +130,8 @@ body.edit .plus{display:grid}
 .fab button{height:54px;border-radius:18px;padding:0 20px;font-weight:600;font-size:15px;box-shadow:0 6px 20px rgba(75,106,43,.35);background:var(--acc);color:#fff;display:flex;align-items:center;gap:8px}
 .fab .sec{background:#fff;color:var(--txt);box-shadow:0 6px 20px rgba(0,0,0,.12)}
 .fab .ur{display:none;padding:0 16px;font-size:22px}.fab .ur.on{display:flex}
+.fab.fabL{right:auto;left:16px;flex-direction:column-reverse}
+body.land .fab.fabL{left:8px;right:auto}
 body.ro .fab .ur{display:none!important}
 #saveBtn{display:none}
 body.edit #saveBtn,#saveBtn.dirty{display:flex}
@@ -418,8 +420,8 @@ body.twk .dv .bd{font-size:14px}
   <div class="card legend"><h4>Позначки</h4><div class="lg" id="legend"></div></div>
 </main>
 
+<div class="fab fabL"><button class="sec ur" id="undoBtn" title="Скасувати">↶</button><button class="sec ur" id="redoBtn" title="Повернути">↷</button></div>
 <div class="fab">
-  <button class="sec ur" id="undoBtn" title="Скасувати">↶</button><button class="sec ur" id="redoBtn" title="Повернути">↷</button>
   <button class="sec" id="editBtn">✎ Редагувати</button>
   <button id="saveBtn"><span class="badge"></span>Зберегти</button>
 </div>
