@@ -75,6 +75,8 @@ tr.me .cn,tr.me .cf{background:var(--hl)}
 .pb.s{left:2px;border-top-left-radius:8px;border-bottom-left-radius:8px}
 .pb.e{right:2px;border-top-right-radius:8px;border-bottom-right-radius:8px}
 .pl{position:absolute;left:6px;top:50%;transform:translateY(-50%);white-space:nowrap;z-index:3;font-size:14px;font-weight:800;pointer-events:none}
+.pl.pls{left:4px;display:flex;justify-content:space-around}
+.pls i{font-style:normal}
 .dash{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;background:#1d2118;z-index:1}
 .dash.s{left:5px}.dash.e{right:5px}
 .dash.s::before,.dash.e::after{content:"";position:absolute;top:-7px;width:3px;height:17px;background:#1d2118}
@@ -752,6 +754,7 @@ $('#seedX').onclick=()=>{seedHidden=true;updSeedBar()};
 
 /* ===== Рендер ===== */
 // день для підпису періоду: перший видимий день без одноденних нарядів
+function labelRun(per,p,d,days,idx){let n=1;for(let x=addDays(d,1);x<=per.to&&x<=days[days.length-1];x=addDays(x,1)){if((idx[p+'|'+x]||[]).some(e=>!isPer(tOf(e))))break;n++}return n}
 function labelDay(per,p,days,idx){
   const st=per.from<days[0]?days[0]:per.from;let fb=st;
   for(let d=st;d<=per.to&&d<=days[days.length-1];d=addDays(d,1)){if(!(idx[p+'|'+d]||[]).some(e=>!isPer(tOf(e))))return d}
@@ -787,7 +790,7 @@ function render(){
         const t=tOf(per), s=d===per.from, e2=d===per.to, lbl=t.id!=='dash'&&d===labelDay(per,p,days,idx);
         if(t.id==='dash')inner+=`<div class="dash ${s?'s':''} ${e2?'e':''}"></div>`;
         else inner+=`<div class="pb ${s?'s':''} ${e2?'e':''}" style="background:${t.bg}"></div>`;
-        if(lbl&&t.short)inner+=`<span class="pl" style="color:${t.fg}">${esc(t.short)}</span>`;
+        if(lbl&&t.short){const n=labelRun(per,p,d,days,idx);inner+=`<span class="pl pls" style="color:${t.fg};width:calc(${n*100}% - 8px)">${[...t.short.toUpperCase()].map(ch=>`<i>${ch===' '?'&nbsp;':esc(ch)}</i>`).join('')}</span>`}
       }
       const dv=es.filter(e=>!isPer(tOf(e))).map(e=>{const t=tOf(e);return t.id==='kitchen'?'<span class="bd k"></span>':`<span class="bd" style="background:${t.bg};color:${t.fg}">${esc(t.short)}</span>`}).join('');
       if(dv)inner+=`<span class="dv">${dv}</span>`;
@@ -1211,7 +1214,9 @@ function drawSchedule(days,title){
     });
     // period labels on top
     days.forEach((d,i)=>{const es=idx[p+'|'+d]||[],per=es.find(e=>isPer(tOf(e)));if(!per)return;const t=tOf(per);
-      if(t.id!=='dash'&&t.short&&d===labelDay(per,p,days,idx)){c.fillStyle=t.fg;c.textAlign='left';c.font=`800 ${fs*0.85}px ${F}`;c.fillText(t.short,xD+i*dw+10,y+rh/2+1)}});
+      if(t.id!=='dash'&&t.short&&d===labelDay(per,p,days,idx)){c.fillStyle=t.fg;c.textAlign='left';c.font=`800 ${fs*0.85}px ${F}`;
+        const L=[...t.short.toUpperCase()],n=labelRun(per,p,d,days,idx),w=n*dw-16,lw=L.reduce((a,ch)=>a+c.measureText(ch).width,0);
+        if(lw>=w){c.fillText(L.join(''),xD+i*dw+8,y+rh/2+1)}else{const gap=(w-lw)/L.length;let x=xD+i*dw+8+gap/2;for(const ch of L){c.fillText(ch,x,y+rh/2+1);x+=c.measureText(ch).width+gap}}}});
     c.strokeStyle=(ri+1)%5===0?'#a8a291':'#d4cebf';c.lineWidth=(ri+1)%5===0?2:1;c.beginPath();c.moveTo(x0,y+rh);c.lineTo(W-M,y+rh);c.stroke();
   });
   // grid
