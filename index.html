@@ -397,7 +397,7 @@ body.twk .dv .bd{font-size:14px}
     <div class="sb-r"><input id="seedCode" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="код"><button class="btn" id="seedGo" style="width:auto;padding:0 18px;height:44px">Додати</button></div>
   </div>
   <div class="pwabar" id="pwaBar"><span style="flex:1">Встановити «Графік нарядів» на телефон?</span><button id="pwaYes">Встановити</button><button class="x" id="pwaNo">✕</button></div>
-  <div class="zoomrow"><div class="zctl" id="zctl"><button id="zOut" title="Зменшити">−</button><button id="zoomBadge" title="Скинути до 100%">100%</button><button id="zIn" title="Збільшити">+</button></div><div class="seg" id="zoomSeg"><button data-z="day">День</button><button data-z="week">Тиждень</button><button data-z="month">Місяць</button></div></div>
+  <div class="zoomrow"><div class="zctl" id="zctl"><button id="zOut" title="Зменшити">−</button><button id="zoomBadge" title="Скинути до 100%">100%</button><button id="zIn" title="Збільшити">+</button></div><div class="seg" id="zoomSeg"><button data-z="week">Тиждень</button><button data-z="month">Місяць</button></div></div>
   <div class="findrow" id="findRow"><input id="fQ" type="search" placeholder="🔎 Пошук: прізвище або №" autocomplete="off"><button id="fSort" title="Сортування"></button></div>
   <div class="rotate"><span class="rot">📱</span><div>Поверни телефон горизонтально — побачиш увесь місяць</div></div>
   <div class="tblwrap card" style="position:relative"><div class="tbl"><table id="grid"></table></div></div>
@@ -491,6 +491,15 @@ body.twk .dv .bd{font-size:14px}
   <button class="btn" id="aDone">Готово</button>
 </div></div>
 
+<div class="ov" id="mConf" style="z-index:56"><div class="sheet">
+  <div class="grab"></div>
+  <h3>На GitHub інша версія</h3>
+  <div class="sub">Її зберегли з іншого пристрою після того, як графік відкрили тут. Якщо зберегти зараз — вона зникне.</div>
+  <button class="btn" id="cfLoad">⬇ Завантажити з GitHub</button>
+  <button class="btn ghost" id="cfForce">Все одно зберегти моє</button>
+  <button class="btn ghost" id="cfNo">Скасувати</button>
+</div></div>
+
 <div class="ov" id="mWarn" style="z-index:55"><div class="sheet">
   <div class="grab"></div>
   <h3 style="color:#c0392b" id="wTitle">⛔ Не можна поставити</h3>
@@ -566,7 +575,7 @@ const CUSTOM = {id:'custom', short:'Свій', name:'Свій період', fg:
 
 /* ===== Стан ===== */
 let data = {v:1, people:33, names:{}, codes:{}, bdays:{}, types:DEFAULT_TYPES.map(t=>({...t})), entries:[]};
-let tmode=(()=>{try{return localStorage.getItem('tmode')}catch(e){return null}})()||(()=>{if(window.innerWidth>=600)return'month';const hosted=/github\.io$/.test(location.hostname);let tk=null;try{tk=localStorage.getItem('gh_token')}catch(e){}return hosted&&!tk?'month':'week'})(), curD=null;
+let tmode=(()=>{try{const v=localStorage.getItem('tmode');return v==='day'?'week':v}catch(e){return null}})()||(()=>{if(window.innerWidth>=600)return'month';const hosted=/github\.io$/.test(location.hostname);let tk=null;try{tk=localStorage.getItem('gh_token')}catch(e){}return hosted&&!tk?'month':'week'})(), curD=null;
 let sha=null, dirty=false, password='', pending=null;
 const now=new Date(); let cur=new Date(now.getFullYear(), now.getMonth(), 1);
 curD=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
@@ -644,22 +653,36 @@ function openLock(box,err=''){
     catch(e){$('#pwErr').textContent='Невірний пароль'}};
   $('#pw').onkeydown=e=>{if(e.key==='Enter')$('#pwBtn').click()};
 }
-async function save(){
+async function save(force){
+  force=force===true;
   ls.set('local_data',JSON.stringify(data));
   if(!token()){dirty=false;ls.del('dirty');updSave();toast('Збережено на пристрої (нема токена GitHub)');$('#mShare').classList.add('open');return}
   if(!password){toast('Задай пароль у налаштуваннях');openSettings();return}
   const b=$('#saveBtn');b.disabled=true;b.lastChild.textContent='Зберігаю…';
   try{
+    // що зараз на GitHub? Якщо там не та версія, від якої почали на цьому пристрої, — не перезаписуємо мовчки
+    const g=await fetch(`${api}?ref=${BRANCH}&t=${Date.now()}`,{headers:{Authorization:`Bearer ${token()}`,Accept:'application/vnd.github+json'},cache:'no-store'});
+    if(g.ok){const j=await g.json();sha=j.sha;
+      if(!force){let rb=null;try{rb=JSON.parse(dec.decode(unb64(j.content.replace(/\n/g,''))))}catch(e){}
+        if(rb&&rb.iv&&rb.iv!==ls.get('base')){openConflict(rb);return}}}
+    else if(g.status===404)sha=null;
+    else throw new Error('GitHub '+g.status);
     delete data.savedAt;const box=await encrypt(data,password);
-    if(!sha){const r=await fetch(`${api}?ref=${BRANCH}`,{headers:{Authorization:`Bearer ${token()}`}});if(r.ok)sha=(await r.json()).sha}
     const body={message:'Оновлення графіка',branch:BRANCH,content:btoa(JSON.stringify(box))};if(sha)body.sha=sha;
     const r=await fetch(api,{method:'PUT',headers:{Authorization:`Bearer ${token()}`,Accept:'application/vnd.github+json'},body:JSON.stringify(body)});
     if(r.status===409||r.status===422){sha=null;throw new Error('конфлікт версій, натисни ще раз')}
     if(!r.ok)throw new Error('GitHub '+r.status);
     sha=(await r.json()).content.sha;dirty=false;ls.del('dirty');ls.set('base',box.iv);ls.set('local_data',JSON.stringify(data));updSave();toast('Збережено ✓ Інші побачать за 1–10 хв');$('#mShare').classList.add('open');
   }catch(e){toast('Помилка: '+e.message)}
-  b.disabled=false;b.lastChild.textContent='Зберегти';
+  finally{b.disabled=false;b.lastChild.textContent='Зберегти'}
 }
+let confBox=null;
+function openConflict(rb){confBox=rb;$('#mConf').classList.add('open')}
+$('#cfLoad').onclick=async()=>{$('#mConf').classList.remove('open');
+  try{const d=normalize(await decrypt(confBox,password));ls.set('local_backup',JSON.stringify(data));data=d;dirty=false;ls.del('dirty');ls.set('base',confBox.iv);ls.set('local_data',JSON.stringify(data));updSave();render();toast('Завантажено з GitHub. Твої зміни — в ⚙ «Відновити копію»')}
+  catch(e){toast('Не вдалося відкрити версію з GitHub — інший пароль?')}};
+$('#cfForce').onclick=()=>{$('#mConf').classList.remove('open');save(true)};
+$('#cfNo').onclick=()=>$('#mConf').classList.remove('open');
 const markDirty=()=>{dirty=true;ls.set('local_data',JSON.stringify(data));ls.set('dirty','1');updSave()};
 // Незбережені зміни на цьому пристрої не губляться при перезавантаженні — але лише якщо вони зроблені
 // поверх тієї ж версії, що зараз на GitHub (версія = iv зашифрованого файлу). Інакше показуємо версію з GitHub,
@@ -1072,7 +1095,7 @@ function setView(v){if(v==='s'&&!isOwner())v='t';document.body.classList.remove(
 $('#sStats').onclick=()=>{$('#mSet').classList.remove('open');setView('s')};
 $('#stBack').onclick=()=>setView('t');
 $('#editBtn').onclick=()=>{const on=document.body.classList.toggle('edit');$('#editBtn').textContent=on?'✓ Готово':'✎ Редагувати';render()};
-$('#saveBtn').onclick=save;
+$('#saveBtn').onclick=()=>save();
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 
 /* ===== Статистика ===== */
