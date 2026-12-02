@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BwOv8XLfewCXXY66CG2MNmH+JGdysPl9Os7E1MHWIQM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UL1+dgdorj8bIMYddSr8LpYH7SxjsYGxETJocJrrCf0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#4b6a2b">
@@ -77,8 +77,7 @@ tr.me .cn,tr.me .cf{background:var(--hl)}
 .pb.s{left:2px;border-top-left-radius:8px;border-bottom-left-radius:8px}
 .pb.e{right:2px;border-top-right-radius:8px;border-bottom-right-radius:8px}
 .pl{position:absolute;left:6px;top:50%;transform:translateY(-50%);white-space:nowrap;z-index:3;font-size:14px;font-weight:800;pointer-events:none}
-.pl.pls{left:4px;display:flex;justify-content:space-around}
-.pls i{font-style:normal}
+.pl.pls{left:4px;display:block;text-align:center;letter-spacing:.22em;padding-left:.22em;box-sizing:border-box;overflow:visible}
 .dash{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;background:#1d2118;z-index:1}
 .dash.s{left:5px}.dash.e{right:5px}
 .dash.s::before,.dash.e::after{content:"";position:absolute;top:-7px;width:3px;height:17px;background:#1d2118}
@@ -130,6 +129,8 @@ body.edit .plus{display:grid}
 .fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:35;display:flex;gap:10px}
 .fab button{height:54px;border-radius:18px;padding:0 20px;font-weight:600;font-size:15px;box-shadow:0 6px 20px rgba(75,106,43,.35);background:var(--acc);color:#fff;display:flex;align-items:center;gap:8px}
 .fab .sec{background:#fff;color:var(--txt);box-shadow:0 6px 20px rgba(0,0,0,.12)}
+.fab .ur{display:none;padding:0 16px;font-size:22px}.fab .ur.on{display:flex}
+body.ro .fab .ur{display:none!important}
 #saveBtn{display:none}
 body.edit #saveBtn,#saveBtn.dirty{display:flex}
 #saveBtn .badge{display:none;width:8px;height:8px;border-radius:50%;background:#fbbf24}
@@ -418,6 +419,7 @@ body.twk .dv .bd{font-size:14px}
 </main>
 
 <div class="fab">
+  <button class="sec ur" id="undoBtn" title="Скасувати">↶</button><button class="sec ur" id="redoBtn" title="Повернути">↷</button>
   <button class="sec" id="editBtn">✎ Редагувати</button>
   <button id="saveBtn"><span class="badge"></span>Зберегти</button>
 </div>
@@ -695,7 +697,16 @@ $('#cfLoad').onclick=async()=>{$('#mConf').classList.remove('open');
   catch(e){toast('Не вдалося відкрити версію з GitHub — інший пароль?')}};
 $('#cfForce').onclick=()=>{$('#mConf').classList.remove('open');save(true)};
 $('#cfNo').onclick=()=>$('#mConf').classList.remove('open');
-const markDirty=()=>{dirty=true;ls.set('local_data',JSON.stringify(data));ls.set('dirty','1');updSave()};
+// ===== Скасування дій (до 50 кроків) =====
+let undoS=[],redoS=[],lastState=null,histData=null;
+function histSync(){if(histData!==data){histData=data;lastState=JSON.stringify(data);undoS=[];redoS=[];updUndo()}}
+const markDirty=()=>{const cur=JSON.stringify(data);
+  if(histData!==data){histData=data;undoS=[];redoS=[]}
+  else if(lastState!==null&&cur!==lastState){undoS.push(lastState);if(undoS.length>50)undoS.shift();redoS=[]}
+  lastState=cur;dirty=true;ls.set('local_data',cur);ls.set('dirty','1');updSave();updUndo()};
+function histGo(from,to,msg){if(!from.length)return;to.push(JSON.stringify(data));data=normalize(JSON.parse(from.pop()));histData=data;lastState=JSON.stringify(data);
+  dirty=true;ls.set('local_data',lastState);ls.set('dirty','1');updSave();render();updUndo();toast(msg)}
+function updUndo(){const u=$('#undoBtn'),r=$('#redoBtn');if(!u)return;u.classList.toggle('on',undoS.length>0);r.classList.toggle('on',redoS.length>0);u.title=`Скасувати (${undoS.length})`}
 // Незбережені зміни на цьому пристрої не губляться при перезавантаженні — але лише якщо вони зроблені
 // поверх тієї ж версії, що зараз на GitHub (версія = iv зашифрованого файлу). Інакше показуємо версію з GitHub,
 // а локальну копію кладемо в local_backup (її можна відновити в ⚙).
@@ -757,6 +768,7 @@ function labelDay(per,p,days,idx){
   return fb;
 }
 function render(){
+  histSync();
   const y=cur.getFullYear(),m=cur.getMonth(),n=new Date(y,m+1,0).getDate();
   const today=ds(new Date());
   const mDays=[...Array(n)].map((_,i)=>ds(new Date(y,m,i+1)));
@@ -786,7 +798,7 @@ function render(){
         const t=tOf(per), s=d===per.from, e2=d===per.to, lbl=t.id!=='dash'&&d===labelDay(per,p,days,idx);
         if(t.id==='dash')inner+=`<div class="dash ${s?'s':''} ${e2?'e':''}"></div>`;
         else inner+=`<div class="pb ${s?'s':''} ${e2?'e':''}" style="background:${t.bg}"></div>`;
-        if(lbl&&t.short){const n=labelRun(per,p,d,days,idx);inner+=`<span class="pl pls" style="color:${t.fg};width:calc(${n*100}% - 8px)">${[...t.short.toUpperCase()].map(ch=>`<i>${ch===' '?'&nbsp;':esc(ch)}</i>`).join('')}</span>`}
+        if(lbl&&t.short){const n=labelRun(per,p,d,days,idx);inner+=`<span class="pl pls" style="color:${t.fg};width:calc(${n*100}% - 8px)">${esc(t.short.toUpperCase())}</span>`}
       }
       const dv=es.filter(e=>!isPer(tOf(e))).map(e=>{const t=tOf(e);return t.id==='kitchen'?'<span class="bd k"></span>':`<span class="bd" style="background:${t.bg};color:${t.fg}">${esc(t.short)}</span>`}).join('');
       if(dv)inner+=`<span class="dv">${dv}</span>`;
@@ -833,7 +845,7 @@ function openEntry(p,d){
   $('#meTitle').textContent=`№${p}${data.names[p]?' · '+data.names[p]:''}`;
   $('#meSub').textContent=`${WD[pd(d).getDay()]}, ${fmt(d)}.${d.slice(0,4)}`;
   const es=data.entries.filter(e=>e.p===p&&e.from<=d&&e.to>=d);
-  $('#meList').innerHTML=es.length?'<div class="sec-t">Вже стоїть</div>'+es.map(e=>{const t=tOf(e);return`<div class="ex"><span class="dot" style="background:${t.id==='kitchen'?'#1d2118':t.fg}"></span><div class="n">${esc(t.name)}<small>${e.from===e.to?fmt(e.from):fmt(e.from)+' – '+fmt(e.to)}${e.u?' · <b style="color:#b45309">⚠ з фото — перевір</b>':''}</small></div>${e.u?`<button data-ok="${e.id}" title="Вірно" style="color:#4b6a2b">✓</button>`:''}${e.t==='custom'?`<button data-ren="${e.id}" title="Змінити назву" style="color:var(--acc)">✎</button>`:''}<button data-del="${e.id}" title="Видалити">✕</button></div>`}).join(''):'';
+  $('#meList').innerHTML=es.length?'<div class="sec-t">Вже стоїть</div>'+es.map(e=>{const t=tOf(e);return`<div class="ex"><span class="dot" style="background:${t.id==='kitchen'?'#1d2118':t.fg}"></span><div class="n">${esc(t.name)}<small>${e.from===e.to?fmt(e.from):fmt(e.from)+' – '+fmt(e.to)}${e.u?' · <b style="color:#b45309">⚠ з фото — перевір</b>':''}</small></div>${e.u?`<button data-ok="${e.id}" title="Вірно" style="color:#4b6a2b">✓</button>`:''}<button data-mv="${e.id}" title="Змінити дату або скопіювати" style="color:var(--acc)">📅</button>${e.t==='custom'?`<button data-ren="${e.id}" title="Змінити назву" style="color:var(--acc)">✎</button>`:''}<button data-del="${e.id}" title="Видалити">✕</button></div>`}).join(''):'';
   const btn=t=>`<button data-t="${t.id}" style="color:${t.fg}">${t.id==='kitchen'?'<span class="sq"></span>':(t.g==='day'?`<span style="font-size:16px">${esc(t.short)}</span>`:'')}<span${t.g==='day'?' style="color:var(--txt)"':''}>${t.g==='day'?`<small>${esc(t.name)}</small>`:esc(t.name)}</span>${t.days&&t.g!=='day'?`<small>${t.days===8?'пт–пт':t.days===75?'2–3 міс':t.days+' дн'}</small>`:''}</button>`;
   $('#meGroups').innerHTML=GROUPS.map(([g,title])=>{
     let items=data.types.filter(t=>t.g===g);
@@ -959,7 +971,20 @@ $('#meAdd').onclick=async()=>{
   if(!await confirmLimit(p,pending.id,from,to))return;
   data.entries.push(e);markDirty();render();ov.classList.remove('open');toast(`№${p}: ${tOf(e).name} ${fmt(from)}–${fmt(to)} ✓`);
 };
-$('#meList').onclick=e=>{
+$('#meList').onclick=async e=>{
+  const mv=e.target.dataset.mv,go=e.target.dataset.go;
+  if(mv){const x=data.entries.find(y=>y.id===mv),row=e.target.closest('.ex');if(!x)return;
+    row.innerHTML=`<input type="date" class="rnin" value="${x.from}"><button data-go="move" data-id="${x.id}" title="Перенести на цю дату" style="width:auto;padding:0 10px;color:#4b6a2b;font-size:14px;font-weight:700">Перенести</button><button data-go="copy" data-id="${x.id}" title="Скопіювати на цю дату" style="width:auto;padding:0 10px;color:var(--acc);font-size:14px;font-weight:700">Копія</button>`;
+    row.querySelector('input').focus();return}
+  if(go){const x=data.entries.find(y=>y.id===e.target.dataset.id),nf=e.target.closest('.ex').querySelector('input').value;if(!x||!nf)return;
+    const len=Math.round((pd(x.to)-pd(x.from))/864e5),nt=addDays(nf,len),ov=$('#mEntry');
+    if(go==='move'&&nf===x.from){toast('Дата та сама');return}
+    if(data.entries.some(y=>y!==x&&y.p===x.p&&y.t===x.t&&y.from===nf&&(y.label||'')===(x.label||''))){toast('Такий наряд на цю дату вже стоїть');return}
+    const saveF=x.from,saveT=x.to;if(go==='move'){x.from='0000-00-00';x.to='0000-00-00'} // щоб не рахувати себе в ліміті
+    const ok=await confirmLimit(x.p,x.t,nf,nt);if(go==='move'){x.from=saveF;x.to=saveT}
+    if(!ok)return;
+    if(go==='move'){x.from=nf;x.to=nt;delete x.u}else{const c={...x,id:uid(),from:nf,to:nt};delete c.u;data.entries.push(c)}
+    markDirty();render();openEntry(x.p,go==='move'?nf:ov.dataset.d);toast(`${go==='move'?'Перенесено':'Скопійовано'} на ${fmt(nf)}${len?'–'+fmt(nt):''} ✓`);return}
   const ren=e.target.dataset.ren,rs=e.target.dataset.rs;
   if(ren){const x=data.entries.find(y=>y.id===ren),row=e.target.closest('.ex');if(!x)return;
     row.innerHTML=`<input class="rnin" value="${esc(x.label||'')}" placeholder="Без назви" maxlength="40"><button data-rs="${x.id}" title="Зберегти" style="color:#4b6a2b">✓</button>`;
@@ -1098,6 +1123,9 @@ $('#sStats').onclick=()=>{$('#mSet').classList.remove('open');setView('s')};
 $('#stBack').onclick=()=>setView('t');
 $('#editBtn').onclick=()=>{const on=document.body.classList.toggle('edit');$('#editBtn').textContent=on?'✓ Готово':'✎ Редагувати';render()};
 $('#saveBtn').onclick=()=>save();
+$('#undoBtn').onclick=()=>histGo(undoS,redoS,'↶ Скасовано');
+$('#redoBtn').onclick=()=>histGo(redoS,undoS,'↷ Повернуто');
+document.addEventListener('keydown',e=>{if(!(e.metaKey||e.ctrlKey)||e.key.toLowerCase()!=='z'||!canEdit())return;if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;e.preventDefault();e.shiftKey?$('#redoBtn').click():$('#undoBtn').click()});
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 
 /* ===== Статистика ===== */
@@ -1215,7 +1243,7 @@ function drawSchedule(days,title){
     days.forEach((d,i)=>{const es=idx[p+'|'+d]||[],per=es.find(e=>isPer(tOf(e)));if(!per)return;const t=tOf(per);
       if(t.id!=='dash'&&t.short&&d===labelDay(per,p,days,idx)){c.fillStyle=t.fg;c.textAlign='left';c.font=`800 ${fs*0.85}px ${F}`;
         const L=[...t.short.toUpperCase()],n=labelRun(per,p,d,days,idx),w=n*dw-16,lw=L.reduce((a,ch)=>a+c.measureText(ch).width,0);
-        if(lw>=w){c.fillText(L.join(''),xD+i*dw+8,y+rh/2+1)}else{const gap=(w-lw)/L.length;let x=xD+i*dw+8+gap/2;for(const ch of L){c.fillText(ch,x,y+rh/2+1);x+=c.measureText(ch).width+gap}}}});
+        const gap=Math.max(0,Math.min(fs*0.25,(w-lw)/Math.max(1,L.length-1))),tw=lw+gap*(L.length-1);let x=xD+i*dw+8+Math.max(0,(w-tw)/2);for(const ch of L){c.fillText(ch,x,y+rh/2+1);x+=c.measureText(ch).width+gap}}});
     c.strokeStyle=(ri+1)%5===0?'#a8a291':'#d4cebf';c.lineWidth=(ri+1)%5===0?2:1;c.beginPath();c.moveTo(x0,y+rh);c.lineTo(W-M,y+rh);c.stroke();
   });
   // grid
