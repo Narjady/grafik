@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-c5xUedTqGiv5ZwZC7or+VEo69RLxygGYpBZA3j5ypIw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WrG/3UA3AFbhajrSVcnx43RXoBEh+6ZzyqqBll9BIqM='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#4b6a2b">
@@ -822,7 +822,7 @@ function render(){
 function renderMeSel(){}
 function renderLegend(){
   const all=[...data.types];
-  $('#legend').innerHTML=all.map(t=>`<span class="tag" style="background:${t.bg};color:${t.fg}">${icon(t)}${t.short!==t.name?' '+esc(t.name):''}</span>`).join('')+`<span class="tag" style="background:${CUSTOM.bg};color:${CUSTOM.fg}">✎ Свій період</span>`;
+  $('#legend').innerHTML=all.map(t=>`<span class="tag" style="background:${t.bg};color:${t.fg}">${icon(t)}${t.short!==t.name&&t.g==='day'?' — '+esc(t.name):t.short!==t.name?' '+esc(t.name):''}</span>`).join('')+`<span class="tag" style="background:${CUSTOM.bg};color:${CUSTOM.fg}">✎ Свій період</span>`;
 }
 function renderMine(){
   const me=ls.get('me'),box=$('#mine');
