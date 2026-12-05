@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Siu9dGPfRHatxn5jOeKm4c1lp5inTdrG2XIn2B/bxDY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-c5xUedTqGiv5ZwZC7or+VEo69RLxygGYpBZA3j5ypIw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#4b6a2b">
@@ -556,7 +556,7 @@ const OWNER=GHP?location.hostname.split('.')[0]:'', REPO=GHP?(location.pathname.
 const DEFAULT_TYPES = [
   {id:'kitchen', short:'■',  name:'Кухня',               fg:'#1d2118', bg:'#e6e2d6', g:'day'},
   {id:'ktp',     short:'✕',  name:'КТП',                 fg:'#b42318', bg:'#fbe0db', g:'day'},
-  {id:'b',       short:'Б',  name:'Розвозка бачків',     fg:'#6a3fb8', bg:'#ebe4f8', g:'day'},
+  {id:'b',       short:'Б',  name:'Бачки',     fg:'#6a3fb8', bg:'#ebe4f8', g:'day'},
   {id:'rk',      short:'РК', name:'Робоча команда',      fg:'#0d6b64', bg:'#d2efe9', g:'day'},
   {id:'t',       short:'Т',  name:'Прибирання території',fg:'#3a7322', bg:'#dff0cf', g:'day'},
   {id:'s',       short:'С',  name:'Стрільби',            fg:'#b7470e', bg:'#fbe4d1', g:'day'},
@@ -659,7 +659,7 @@ function normalize(d){
   for(const [g,nw] of [['week',['w1','w2','w3']],['trip',['r1','r2','r3']]]){
     (d.types||[]).filter(t=>t.g===g&&!ids.has(t.id)).forEach((t,i)=>{const n=nw[i];if(!n||old.has(n))return;
       old.set(n,{name:t.name});for(const e of d.entries)if(e.t===t.id)e.t=n})}
-  const RETIRED={z:'З (уточнити)'}; // старі тимчасові назви → нові
+  const RETIRED={z:'З (уточнити)',b:'Розвозка бачків'}; // старі тимчасові назви → нові
   d.types=DEFAULT_TYPES.map(t=>{let name=(old.get(t.id)||{}).name||t.name;if(RETIRED[t.id]===name)name=t.name;return{...t,name,short:t.short===t.name?name:t.short}});
   return d;
 }
