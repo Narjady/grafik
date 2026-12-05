@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UL1+dgdorj8bIMYddSr8LpYH7SxjsYGxETJocJrrCf0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Siu9dGPfRHatxn5jOeKm4c1lp5inTdrG2XIn2B/bxDY='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; manifest-src 'self'; worker-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#4b6a2b">
@@ -157,6 +157,7 @@ body.edit #saveBtn,#saveBtn.dirty{display:flex}
 .ex .n{flex:1;font-weight:600;font-size:14px}
 .ex .n small{display:block;font-weight:400;color:var(--muted)}
 .ex button{width:34px;height:34px;border-radius:10px;background:#fff;color:#c0392b;font-size:18px}
+.rng{display:flex;flex-wrap:wrap;gap:8px;width:100%;align-items:center}.rng label{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;flex:1 1 140px}.rng label .rnin{flex:1}.rngb{display:flex;gap:8px;width:100%;justify-content:flex-end}
 .rnin{flex:1;min-width:0;height:38px;border:1px solid var(--line2);border-radius:10px;padding:0 10px;background:#fff;font-weight:600;font-size:15px}
 .pp{display:none;background:var(--acc2);border-radius:14px;padding:12px;margin-top:12px}
 .pp.open{display:block}
@@ -976,17 +977,19 @@ $('#meAdd').onclick=async()=>{
 $('#meList').onclick=async e=>{
   const mv=e.target.dataset.mv,go=e.target.dataset.go;
   if(mv){const x=data.entries.find(y=>y.id===mv),row=e.target.closest('.ex');if(!x)return;
-    row.innerHTML=`<input type="date" class="rnin" value="${x.from}"><button data-go="move" data-id="${x.id}" title="Перенести на цю дату" style="width:auto;padding:0 10px;color:#4b6a2b;font-size:14px;font-weight:700">Перенести</button><button data-go="copy" data-id="${x.id}" title="Скопіювати на цю дату" style="width:auto;padding:0 10px;color:var(--acc);font-size:14px;font-weight:700">Копія</button>`;
+    const per=isPer(tOf(x))||x.from!==x.to;
+    row.innerHTML=per?`<div class="rng"><label>з<input type="date" class="rnin" value="${x.from}"></label><label>по<input type="date" class="rnin" value="${x.to}"></label><div class="rngb"><button data-go="move" data-id="${x.id}" style="width:auto;padding:0 12px;color:#4b6a2b;font-size:14px;font-weight:700">Змінити</button><button data-go="copy" data-id="${x.id}" style="width:auto;padding:0 12px;color:var(--acc);font-size:14px;font-weight:700">Копія</button></div></div>`:`<input type="date" class="rnin" value="${x.from}"><button data-go="move" data-id="${x.id}" title="Перенести на цю дату" style="width:auto;padding:0 10px;color:#4b6a2b;font-size:14px;font-weight:700">Перенести</button><button data-go="copy" data-id="${x.id}" title="Скопіювати на цю дату" style="width:auto;padding:0 10px;color:var(--acc);font-size:14px;font-weight:700">Копія</button>`;
     row.querySelector('input').focus();return}
-  if(go){const x=data.entries.find(y=>y.id===e.target.dataset.id),nf=e.target.closest('.ex').querySelector('input').value;if(!x||!nf)return;
-    const len=Math.round((pd(x.to)-pd(x.from))/864e5),nt=addDays(nf,len),ov=$('#mEntry');
-    if(go==='move'&&nf===x.from){toast('Дата та сама');return}
+  if(go){const x=data.entries.find(y=>y.id===e.target.dataset.id),ins=e.target.closest('.ex').querySelectorAll('input'),nf=ins[0].value;if(!x||!nf)return;
+    const len=Math.round((pd(x.to)-pd(x.from))/864e5),nt=ins[1]?ins[1].value:addDays(nf,len),ov=$('#mEntry');
+    if(!nt||nt<nf){toast('Кінець не може бути раніше початку');return}
+    if(go==='move'&&nf===x.from&&nt===x.to){toast('Дати ті самі');return}
     if(data.entries.some(y=>y!==x&&y.p===x.p&&y.t===x.t&&y.from===nf&&(y.label||'')===(x.label||''))){toast('Такий наряд на цю дату вже стоїть');return}
     const saveF=x.from,saveT=x.to;if(go==='move'){x.from='0000-00-00';x.to='0000-00-00'} // щоб не рахувати себе в ліміті
     const ok=await confirmLimit(x.p,x.t,nf,nt);if(go==='move'){x.from=saveF;x.to=saveT}
     if(!ok)return;
     if(go==='move'){x.from=nf;x.to=nt;delete x.u}else{const c={...x,id:uid(),from:nf,to:nt};delete c.u;data.entries.push(c)}
-    markDirty();render();openEntry(x.p,go==='move'?nf:ov.dataset.d);toast(`${go==='move'?'Перенесено':'Скопійовано'} на ${fmt(nf)}${len?'–'+fmt(nt):''} ✓`);return}
+    markDirty();render();openEntry(x.p,go==='move'?nf:ov.dataset.d);toast(`${go==='move'?'Змінено':'Скопійовано'}: ${fmt(nf)}${nt!==nf?'–'+fmt(nt):''} ✓`);return}
   const ren=e.target.dataset.ren,rs=e.target.dataset.rs;
   if(ren){const x=data.entries.find(y=>y.id===ren),row=e.target.closest('.ex');if(!x)return;
     row.innerHTML=`<input class="rnin" value="${esc(x.label||'')}" placeholder="Без назви" maxlength="40"><button data-rs="${x.id}" title="Зберегти" style="color:#4b6a2b">✓</button>`;
